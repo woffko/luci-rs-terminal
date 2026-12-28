@@ -1,0 +1,31 @@
+# Strict nftables isolation for ephemeral luci-rs-terminal KVM MicroVM jumpboxes.
+# fw4 includes this file inside its own "table inet fw4 { ... }", so it has
+# chains only. A table here would make the whole firewall fail to load.
+#
+# Invariants:
+# 1. MicroVM TAP (`vm-diag0`) CANNOT reach router host services (SSH/LuCI/luci-rs/DNS-admin/etc.)
+#    except ICMP echo and UDP/TCP 53 DNS if explicitly forwarded.
+# 2. MicroVM TAP CANNOT initiate lateral connections to RFC1918/ULA LAN subnets.
+
+chain luci_rs_vm_input {
+	type filter hook input priority filter - 10; policy accept;
+	iifname "vm-diag0" ct state established,related accept
+	# Block all host management and control planes from the MicroVM sandbox.
+	iifname "vm-diag0" meta l4proto { tcp, udp } th dport { 22, 53, 80, 443, 7681, 7682, 8443 } drop
+	iifname "vm-diag0" icmp type echo-request limit rate 5/second accept
+	iifname "vm-diag0" icmpv6 type echo-request limit rate 5/second accept
+	iifname "vm-diag0" drop
+}
+
+chain luci_rs_vm_forward {
+	type filter hook forward priority filter - 10; policy accept;
+	iifname "vm-diag0" ct state established,related accept
+	# Prevent lateral movement from the MicroVM jumpbox into internal LANs.
+	iifname "vm-diag0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } drop
+	iifname "vm-diag0" ip6 daddr { fc00::/7, fe80::/10 } drop
+	# Allow outbound network diagnostics (DNS/HTTP/HTTPS/ICMP/traceroute) to WAN.
+	iifname "vm-diag0" icmp type echo-request limit rate 20/second accept
+	iifname "vm-diag0" icmpv6 type echo-request limit rate 20/second accept
+	iifname "vm-diag0" meta l4proto { tcp, udp } th dport { 53, 80, 443 } accept
+	iifname "vm-diag0" drop
+}

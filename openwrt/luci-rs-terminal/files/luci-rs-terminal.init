@@ -1,0 +1,86 @@
+#!/bin/sh /etc/rc.common
+# Hardened web terminal daemon for luci-rs (zero TCP ports by default).
+
+START=51
+STOP=49
+USE_PROCD=1
+
+PROG=/usr/sbin/luci-rs-termd
+UCI_CONF=/etc/config/luci-rs-terminal
+PLUGINS_ROOT=/var/run/luci-rs-plugins
+SOCK_DIR=/var/run/luci-rs-plugins/terminal
+KEYS_DIR=/var/run/luci-rs-broker-keys
+KEY_FILE=/var/run/luci-rs-broker-keys/terminal-ticket.key
+SESSIONS_TMP=/tmp/luci-rs-terminal-sessions
+
+ensure_runtime_dirs() {
+	mkdir -p "$PLUGINS_ROOT" "$SOCK_DIR" "$KEYS_DIR" "$SESSIONS_TMP"
+
+	# Plugin socket dir: setgid (2750) on root:luci-rs ensures plugin.sock
+	# created by root-owned luci-rs-termd automatically inherits group `luci-rs`
+	# (`0660 root:luci-rs`) with zero permission race.
+	if grep -q '^luci-rs:' /etc/group 2>/dev/null; then
+		chown root:luci-rs "$PLUGINS_ROOT" "$SOCK_DIR"
+		chmod 0750 "$PLUGINS_ROOT"
+		chmod 2750 "$SOCK_DIR"
+	else
+		chown root:root "$PLUGINS_ROOT" "$SOCK_DIR"
+		chmod 0750 "$PLUGINS_ROOT" "$SOCK_DIR"
+	fi
+
+	# Shared by all plugins of luci-rs and never mounted into the gateway's
+	# ujail: whoever has a key in it may pass, nobody else can list it. The
+	# mode of each key file protects the key.
+	chown root:root "$KEYS_DIR"
+	chmod 0711 "$KEYS_DIR"
+
+	# Ephemeral per-session diagnostics tmp root (mode 0700).
+	chown root:root "$SESSIONS_TMP"
+	chmod 0700 "$SESSIONS_TMP"
+
+	if [ ! -s "$KEY_FILE" ]; then
+		if [ -L "$KEY_FILE" ]; then
+			logger -t luci-rs-termd -p daemon.err "refusing to overwrite symlink key at $KEY_FILE"
+			return 1
+		fi
+		"$PROG" --generate-key "$KEY_FILE" || return 1
+		chown root:root "$KEY_FILE"
+		chmod 0600 "$KEY_FILE"
+	fi
+	return 0
+}
+
+start_service() {
+	local enabled luci_rs_uid
+	config_load luci-rs-terminal
+	config_get_bool enabled main enabled 1
+	[ "$enabled" -eq 1 ] || return 0
+
+	ensure_runtime_dirs || return 1
+
+	# Resolve dynamic UID of the unprivileged `luci-rs` gateway if installed so
+	# SO_PEERCRED authorizes only root and `luci-rs` without hardcoding UIDs.
+	luci_rs_uid="$(id -u luci-rs 2>/dev/null || true)"
+
+	if ! "$PROG" --uci-config "$UCI_CONF" --check-config >/dev/null 2>&1; then
+		logger -t luci-rs-termd -p daemon.err "refusing to start: invalid configuration in $UCI_CONF"
+		return 1
+	fi
+
+	procd_open_instance termd
+	procd_set_param command "$PROG" --uci-config "$UCI_CONF"
+	if [ -n "$luci_rs_uid" ]; then
+		procd_append_param command --allow-peer-uid "$luci_rs_uid"
+	fi
+	# The daemon reads its configuration only at the start: a reload has to
+	# restart it when the file has changed.
+	procd_set_param file "$UCI_CONF"
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger "luci-rs-terminal"
+}

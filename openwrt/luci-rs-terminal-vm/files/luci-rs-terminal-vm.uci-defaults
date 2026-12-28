@@ -1,0 +1,35 @@
+#!/bin/sh
+# Initializes default `config vm 'vm'` section in /etc/config/luci-rs-terminal
+# on first install without enabling `allow_vm` until guest images are installed.
+
+# A device in no zone may send nothing: fw4 drops it after our own chains.
+uci -q get firewall.luci_rs_vm >/dev/null 2>&1 || {
+	uci set firewall.luci_rs_vm='zone'
+	uci set firewall.luci_rs_vm.name='vmdiag'
+	uci add_list firewall.luci_rs_vm.device='vm-diag0'
+	uci set firewall.luci_rs_vm.input='REJECT'
+	uci set firewall.luci_rs_vm.output='ACCEPT'
+	uci set firewall.luci_rs_vm.forward='REJECT'
+	uci set firewall.luci_rs_vm_wan='forwarding'
+	uci set firewall.luci_rs_vm_wan.src='vmdiag'
+	uci set firewall.luci_rs_vm_wan.dest='wan'
+	uci commit firewall
+}
+
+[ "$PKG_UPGRADE" = "1" ] && exit 0
+
+uci -q get luci-rs-terminal.vm >/dev/null 2>&1 || {
+	uci set luci-rs-terminal.vm='vm'
+	uci set luci-rs-terminal.vm.binary_path='/usr/bin/cloud-hypervisor'
+	uci set luci-rs-terminal.vm.kernel_path='/usr/share/luci-rs-terminal-vm/vmlinux'
+	uci set luci-rs-terminal.vm.initramfs_path='/usr/share/luci-rs-terminal-vm/initramfs.cpio.gz'
+	uci set luci-rs-terminal.vm.cmdline='console=hvc0 ro quiet panic=-1'
+	uci set luci-rs-terminal.vm.vcpus='1'
+	uci set luci-rs-terminal.vm.memory_mib='256'
+	uci set luci-rs-terminal.vm.runtime_root='/var/run/luci-rs-terminal-vm'
+	uci set luci-rs-terminal.vm.tap_interface='vm-diag0'
+	uci set luci-rs-terminal.vm.require_kvm='1'
+	uci commit luci-rs-terminal
+}
+
+exit 0

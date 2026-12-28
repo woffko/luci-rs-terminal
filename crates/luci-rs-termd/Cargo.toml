@@ -1,0 +1,42 @@
+[package]
+name = "luci-rs-termd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "luci-rs-termd"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = ["tls-ring"]
+tls-ring = ["rustls/ring"]
+tls-rustcrypto = ["dep:rustls-rustcrypto"]
+
+[dependencies]
+axum = { workspace = true }
+bytes = { workspace = true }
+futures-util = { workspace = true }
+getrandom = { workspace = true }
+hex = { workspace = true }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
+rustls = { workspace = true }
+rustls-pemfile = { workspace = true }
+rustls-rustcrypto = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+subtle = { workspace = true }
+termd-proto = { path = "../termd-proto" }
+termd-pty = { path = "../termd-pty" }
+termd-vm = { path = "../termd-vm" }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-rustls = { workspace = true }
+tower = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

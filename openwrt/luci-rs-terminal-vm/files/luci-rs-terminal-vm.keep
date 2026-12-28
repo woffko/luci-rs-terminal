@@ -1,0 +1,4 @@
+/etc/nftables.d/95-luci-rs-terminal-vm.nft
+/usr/share/luci-rs-terminal-vm/vmlinux
+/usr/share/luci-rs-terminal-vm/initramfs.cpio.gz
+/usr/share/luci-rs-terminal-vm/rootfs.img

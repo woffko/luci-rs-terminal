@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: x86_64-unknown-linux-musl, aarch64-unknown-linux-musl, riscv64gc-unknown-linux-musl
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Workspace unit & integration tests
+        run: cargo test --workspace --locked
+
+      - name: Verify unsafe is strictly confined to crates/termd-pty/src/pty.rs
+        run: |
+          BAD=$(grep -rnE '\bunsafe\s*(\{|fn|impl|trait|extern)' crates/ --include="*.rs" | grep -v "crates/termd-pty/src/pty.rs" || true)
+          if [ -n "$BAD" ]; then
+            echo "Unexpected unsafe code outside crates/termd-pty/src/pty.rs:"
+            echo "$BAD"
+            exit 1
+          fi
+
+      - name: Validate zero-CDN frontend JS syntax & CSP hygiene
+        run: |
+          node --check frontend/www/terminal.js
+          node --check frontend/www/vendor/xterm.js
+          node --check frontend/www/vendor/xterm-addon-fit.js
+          node --check openwrt/luci-rs-terminal/files/luci-view-terminal.js
+          if grep -rnE "https?://|cdn\.|unpkg\.|jsdelivr" frontend/www/index.html frontend/www/terminal.css frontend/www/terminal.js; then
+            echo "External URL or CDN reference detected in zero-CDN frontend!"
+            exit 1
+          fi
+
+      - name: Validate OpenWrt JSON manifests, ACLs, seccomp & UCI config
+        run: |
+          python3 -c 'import glob, json; [json.load(open(p)) for p in glob.glob("openwrt/luci-rs-terminal/files/*.json")]'
+          cargo run --locked --bin luci-rs-termd -- --uci-config openwrt/luci-rs-terminal/files/luci-rs-terminal.config --check-config
+
+      - name: Check the plugin manifest against package and daemon
+        run: |
+          python3 - <<'PY'
+          import json
+          base = "openwrt/luci-rs-terminal/"
+          manifest = json.load(open(base + "files/terminal.manifest.json"))
+          kind = manifest["kind"]
+          www = f"/usr/share/luci-rs/apps/{manifest['id']}/www"
+          assert kind["static_dir"] == www, kind["static_dir"]
+          makefile = open(base + "Makefile").read()
+          for name in ("index.html", "terminal.css", "terminal.js", "vendor/xterm.js",
+                       "vendor/xterm.css", "vendor/xterm-addon-fit.js"):
+              assert f"$(1){www}/{name}\n" in makefile, name
+          # luci-rs takes the entry of the menu file over: one entry, not two.
+          assert manifest["route"] in json.load(open(base + "files/luci-menu.json"))
+          source = open("crates/luci-rs-termd/src/config.rs").read()
+          source += open("crates/termd-proto/src/lib.rs").read()
+          init = open(base + "files/luci-rs-terminal.init").read()
+          for value in (kind["ws_socket"], kind["ticket_key_path"], www, manifest["id"]):
+              assert f'"{value}"' in source, value
+          for value in (kind["ticket_key_path"], kind["ws_socket"].rsplit("/", 1)[0]):
+              assert value in init or value.rsplit("/", 1)[1] in init, value
+          PY
+
+      - name: Check the nftables file the way fw4 includes it
+        run: |
+          sudo apt-get update && sudo apt-get install -y nftables
+          {
+            echo 'table inet fw4 {'
+            cat openwrt/luci-rs-terminal-vm/files/luci-rs-terminal-vm.nft
+            echo 'chain input { type filter hook input priority filter; policy accept; }'
+            echo 'chain forward { type filter hook forward priority filter; policy drop; }'
+            echo '}'
+          } > "$RUNNER_TEMP/fw4.nft"
+          sudo unshare -n nft -c -f "$RUNNER_TEMP/fw4.nft"
+
+      - name: Validate POSIX shell scripts
+        run: |
+          sh -n openwrt/luci-rs-terminal/files/luci-rs-terminal.init
+          sh -n openwrt/luci-rs-terminal-vm/files/luci-rs-terminal-vm.init
+          sh -n openwrt/luci-rs-terminal-vm/files/luci-rs-terminal-vm.uci-defaults
+          sh -n openwrt/luci-rs-terminal-vm/files/luci-rs-terminal-vm-net
+          sh -n scripts/build-vm-image.sh
+
+      - name: Verify LICENSE files referenced by OpenWrt Makefiles
+        run: |
+          test -f LICENSE
+          test -f frontend/www/vendor/LICENSE-xterm.txt
+          test -f frontend/www/vendor/LICENSE-addon-fit.txt
+
+      - name: Cross-check musl targets (ring + pure-Rust rustcrypto for MIPS/ARM64/RISC-V)
+        run: |
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          CC_x86_64_unknown_linux_musl=musl-gcc cargo check --workspace --locked --target x86_64-unknown-linux-musl
+          cargo check -p luci-rs-termd --locked --no-default-features --features tls-rustcrypto --target aarch64-unknown-linux-musl
+          cargo check -p luci-rs-termd --locked --no-default-features --features tls-rustcrypto --target riscv64gc-unknown-linux-musl

@@ -1,0 +1,44 @@
+{
+	"id": "luci-rs-terminal",
+	"title": "Terminal",
+	"route": "admin/services/luci-rs-terminal",
+	"order": 60,
+	"replaces": [
+		"admin/services/ttyd"
+	],
+	"app_id": "luci-rs-terminal",
+	"required_acl": [
+		"luci-rs-terminal-diag"
+	],
+	"description": "Hardened Unix-socket web terminal (Diagnostics, Root Maintenance, KVM MicroVM)",
+	"kind": {
+		"type": "socket",
+		"socket_path": "/var/run/luci-rs-plugins/terminal/plugin.sock",
+		"ws_socket": "/var/run/luci-rs-plugins/terminal/plugin.sock",
+		"static_dir": "/usr/share/luci-rs/apps/luci-rs-terminal/www",
+		"require_step_up": true,
+		"ws_acl_groups": [
+			"luci-rs-terminal-diag",
+			"luci-rs-terminal-root",
+			"luci-rs-terminal-vm"
+		],
+		"ws_profiles": {
+			"diagnostics": {
+				"acl": "luci-rs-terminal-diag",
+				"step_up": false,
+				"confirm": false
+			},
+			"root": {
+				"acl": "luci-rs-terminal-root",
+				"step_up": true,
+				"confirm": true
+			},
+			"vm": {
+				"acl": "luci-rs-terminal-vm",
+				"step_up": true,
+				"confirm": false
+			}
+		},
+		"ticket_key_path": "/var/run/luci-rs-broker-keys/terminal-ticket.key"
+	}
+}

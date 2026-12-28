@@ -1,0 +1,36 @@
+#!/bin/sh
+# Idempotent setup/teardown helper for the isolated KVM MicroVM TAP interface.
+# Usage: luci-rs-terminal-vm-net {up|down} [tap_name]
+
+set -eu
+
+ACTION="${1:-}"
+TAP="${2:-vm-diag0}"
+HOST_CIDR="${3:-10.250.250.1/30}"
+
+case "$TAP" in
+	""|*[!A-Za-z0-9_-]*)
+		echo "invalid TAP interface name: $TAP" >&2
+		exit 2
+		;;
+esac
+
+case "$ACTION" in
+	up)
+		if ! ip link show dev "$TAP" >/dev/null 2>&1; then
+			ip tuntap add dev "$TAP" mode tap
+		fi
+		ip addr replace "$HOST_CIDR" dev "$TAP"
+		ip link set dev "$TAP" up
+		;;
+	down)
+		if ip link show dev "$TAP" >/dev/null 2>&1; then
+			ip link set dev "$TAP" down || true
+			ip tuntap del dev "$TAP" mode tap || true
+		fi
+		;;
+	*)
+		echo "usage: $0 {up|down} [tap_name] [host_cidr]" >&2
+		exit 2
+		;;
+esac

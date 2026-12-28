@@ -1,0 +1,22 @@
+{
+	"luci-rs-terminal-diag": {
+		"description": "Access allowlist-jailed diagnostics web terminal (read-only UCI visibility)",
+		"read": {
+			"uci": [ "luci-rs-terminal" ]
+		}
+	},
+	"luci-rs-terminal-root": {
+		"description": "Open the audited root maintenance terminal (needs write rights, UCI allow_root=1 and the password again)",
+		"write": {
+			"access-group": {
+				"luci-rs-terminal-root": [ "read" ]
+			}
+		}
+	},
+	"luci-rs-terminal-vm": {
+		"description": "Access isolated ephemeral KVM MicroVM terminal jumpbox (x86_64)",
+		"read": {
+			"uci": [ "luci-rs-terminal" ]
+		}
+	}
+}

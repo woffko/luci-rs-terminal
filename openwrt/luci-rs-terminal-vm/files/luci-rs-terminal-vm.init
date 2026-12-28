@@ -1,0 +1,22 @@
+#!/bin/sh /etc/rc.common
+# The TAP interface of the MicroVM profile does not survive a reboot.
+
+START=50
+STOP=52
+
+vm_tap() {
+	local allow_vm tap
+	config_load luci-rs-terminal
+	config_get_bool allow_vm main allow_vm 0
+	config_get tap vm tap_interface vm-diag0
+	[ "$1" = up ] && [ "$allow_vm" -ne 1 ] && return 0
+	/usr/libexec/luci-rs-terminal-vm-net "$1" "$tap"
+}
+
+start() {
+	vm_tap up
+}
+
+stop() {
+	vm_tap down
+}

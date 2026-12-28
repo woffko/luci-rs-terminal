@@ -1,0 +1,13 @@
+{
+	"admin/services/luci-rs-terminal": {
+		"title": "Terminal",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "luci-rs-terminal/terminal"
+		},
+		"depends": {
+			"acl": [ "luci-rs-terminal-diag" ]
+		}
+	}
+}

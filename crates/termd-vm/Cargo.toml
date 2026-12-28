@@ -1,0 +1,17 @@
+[package]
+name = "termd-vm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+termd-proto = { path = "../termd-proto" }
+termd-pty = { path = "../termd-pty" }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }

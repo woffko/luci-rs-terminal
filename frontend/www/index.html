@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>luci-rs Terminal</title>
+  <link rel="stylesheet" href="./vendor/xterm.css">
+  <link rel="stylesheet" href="./terminal.css">
+</head>
+<body>
+  <div id="app" class="term-app">
+    <header class="term-toolbar" role="banner">
+      <div class="term-toolbar-left">
+        <span class="term-brand">Terminal</span>
+        <div id="profile-group" class="profile-pills" role="group" aria-label="Isolation profile">
+          <button type="button" class="pill is-active" data-profile="diagnostics">Diagnostics</button>
+          <button type="button" class="pill pill-danger" data-profile="root">Root</button>
+          <button type="button" class="pill pill-vm" data-profile="vm">MicroVM</button>
+        </div>
+      </div>
+
+      <div class="term-toolbar-right">
+        <span id="status-badge" class="status-badge status-idle">Disconnected</span>
+        <span id="idle-readout" class="meta-chip" hidden></span>
+        <span id="flow-badge" class="meta-chip meta-warn" hidden>Paused</span>
+        <button type="button" id="btn-font-dec" class="btn btn-icon" title="Decrease font size" aria-label="Decrease font size">A-</button>
+        <button type="button" id="btn-font-inc" class="btn btn-icon" title="Increase font size" aria-label="Increase font size">A+</button>
+        <button type="button" id="btn-clear" class="btn" title="Clear viewport">Clear</button>
+        <button type="button" id="btn-connect" class="btn btn-primary">Connect</button>
+        <button type="button" id="btn-kill" class="btn btn-danger" hidden>Kill Session</button>
+        <button type="button" id="btn-logout" class="btn" hidden>Logout</button>
+      </div>
+    </header>
+
+    <div id="root-banner" class="session-banner banner-root" role="alert" hidden>
+      <div class="banner-text">
+        <strong>ROOT MAINTENANCE SESSION</strong>
+        <span id="root-banner-meta">Full host root privileges active — audited to syslog; idle timer resets on keyboard input only.</span>
+      </div>
+      <button type="button" id="btn-banner-kill" class="btn btn-banner-danger">Kill Root Session</button>
+    </div>
+
+    <div id="vm-banner" class="session-banner banner-vm" role="status" hidden>
+      <div class="banner-text">
+        <strong>KVM MICROVM SANDBOX</strong>
+        <span id="vm-banner-meta">Ephemeral cloud-hypervisor jumpbox — destroyed automatically on disconnect.</span>
+      </div>
+    </div>
+
+    <div id="notice-bar" class="notice-bar" role="status" hidden></div>
+
+    <main class="term-stage">
+      <div id="terminal-container" class="terminal-container" aria-label="Interactive terminal"></div>
+
+      <section id="auth-overlay" class="overlay-backdrop" hidden aria-modal="true" role="dialog" aria-labelledby="auth-title">
+        <form id="auth-form" class="modal-card" autocomplete="off">
+          <h2 id="auth-title">Standalone Terminal Login</h2>
+          <p id="auth-subtitle" class="modal-desc">Authenticate with your OpenWrt system account (verified against rpcd ACL groups).</p>
+          <label class="field-label" for="auth-username">Username</label>
+          <input id="auth-username" class="field-input" type="text" name="username" required autocomplete="username">
+          <label class="field-label" for="auth-password">Password</label>
+          <input id="auth-password" class="field-input" type="password" name="password" required autocomplete="current-password">
+          <p id="auth-error" class="field-error" hidden></p>
+          <div class="modal-actions">
+            <button type="submit" id="auth-submit" class="btn btn-primary">Sign In</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="stepup-overlay" class="overlay-backdrop" hidden aria-modal="true" role="dialog" aria-labelledby="stepup-title">
+        <form id="stepup-form" class="modal-card" autocomplete="off">
+          <h2 id="stepup-title">Step-Up Verification Required</h2>
+          <p id="stepup-subtitle" class="modal-desc">Re-enter your password to authorize a privileged terminal profile.</p>
+          <label class="field-label" for="stepup-password">Password</label>
+          <input id="stepup-password" class="field-input" type="password" name="password" required autocomplete="current-password">
+          <p id="stepup-error" class="field-error" hidden></p>
+          <div class="modal-actions">
+            <button type="button" id="stepup-cancel" class="btn">Cancel</button>
+            <button type="submit" id="stepup-submit" class="btn btn-danger">Verify &amp; Open</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="./vendor/xterm.js" defer></script>
+  <script src="./vendor/xterm-addon-fit.js" defer></script>
+  <script src="./terminal.js" defer></script>
+</body>
+</html>

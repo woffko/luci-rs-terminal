@@ -21,7 +21,7 @@
   --text-muted: #64748b;
 
   --primary-color-high: #0069d6;
-  --primary-color-medium: #0059b8;
+  --primary-color-medium: color-mix(in srgb, var(--primary-color-high) 86%, #000);
   --on-primary-color: #ffffff;
   --ok-color: #16a34a;
   --ok-soft: rgba(22, 163, 74, 0.14);

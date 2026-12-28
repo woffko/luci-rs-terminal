@@ -28,6 +28,21 @@
   const SHELL_ANSWER_MS = 125000;
   const THEME_MODES = ["auto", "light", "dark"];
   const THEME_SURFACES = ["neutral", "sand", "tokyo-night", "catppuccin-mocha"];
+  // A newer luci-rs also sends the colours themselves, for every surface.
+  const THEME_COLORS = {
+    canvas: "--bg-canvas",
+    surface: "--bg-surface",
+    elevated: "--bg-elevated",
+    subtle: "--bg-subtle",
+    input: "--bg-input",
+    border: "--border-subtle",
+    border_strong: "--border-strong",
+    text: "--text-primary",
+    text_secondary: "--text-secondary",
+    text_muted: "--text-muted",
+    accent: "--primary-color-high",
+    on_accent: "--on-primary-color",
+  };
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -719,6 +734,16 @@
         "data-surface",
         THEME_SURFACES.includes(msg.surface) ? msg.surface : "neutral"
       );
+      const colors = msg.colors && typeof msg.colors === "object" ? msg.colors : null;
+      for (const [name, property] of Object.entries(THEME_COLORS)) {
+        const color = colors && Object.hasOwn(colors, name) ? colors[name] : null;
+        if (typeof color === "string" && CSS.supports("color", color)) {
+          root.style.setProperty(property, color);
+        } else {
+          root.style.removeProperty(property);
+        }
+      }
+      root.style.colorScheme = colors ? (msg.dark === true ? "dark" : "light") : "";
       return;
     }
     if (msg.type === "luci-rs:csrf") {

@@ -387,6 +387,10 @@
         );
         confirmId = body.confirm_id;
       } else {
+        // The shell shows the log-in form if the web session is over.
+        if (res.status === 401 || (res.status === 403 && body.error === "invalid CSRF token")) {
+          window.parent.postMessage({ type: "luci-rs:plugin:session-ended" }, window.location.origin);
+        }
         throw ticketError(res.status, body.error);
       }
       setStatus("Connecting...", "status-connecting");

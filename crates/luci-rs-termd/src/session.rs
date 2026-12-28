@@ -382,6 +382,14 @@ pub async fn run_session_loop(
     let mut last_output = Instant::now();
 
     let reason = loop {
+        let input_full = input_bytes >= INPUT_QUEUE_BYTES || input.len() >= INPUT_QUEUE_FRAMES;
+        // The program may take no input because nobody takes its output, and the
+        // frame that lifts the pause is behind the input that waits.
+        if paused && input_full {
+            paused = false;
+            last_output = Instant::now();
+            let _ = pause_tx.send(false);
+        }
         tokio::select! {
             biased;
 
@@ -429,7 +437,7 @@ pub async fn run_session_loop(
                 }
             }
 
-            incoming = in_rx.recv(), if input_bytes < INPUT_QUEUE_BYTES && input.len() < INPUT_QUEUE_FRAMES => {
+            incoming = in_rx.recv(), if !input_full => {
                 match incoming {
                     Some(Ok(Some(Frame::Data(bytes)))) => {
                         if !bytes.is_empty() {

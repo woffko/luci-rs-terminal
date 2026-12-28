@@ -1525,6 +1525,56 @@ async fn reg12_output_held_back_by_pause_arrives_after_resume_then_closing() {
     assert_eq!(closing, Some((TerminationReason::ProcessExited, Some(0))));
 }
 
+/// The browser asks for a pause when much output waits for the screen. A paste
+/// is output too, by its echo, and "go on" is behind it in the stream.
+#[tokio::test]
+async fn reg13_a_paste_larger_than_the_queue_during_a_pause_does_not_lock_up() {
+    let (cfg, backends) = host_pty_diag_config("reg13");
+    let (sock, key, sd_tx, _sessions) = spawn_test_unix_server("reg13-paste", cfg, backends).await;
+
+    let stream = open_diag_session(&sock, &key, "jti-reg13", "sess-reg13-paste", "alice").await;
+    let (mut read, mut write) = stream.into_split();
+    let sender = tokio::spawn(async move {
+        write_frame(&mut write, &Frame::FlowControl(FlowState::Pause))
+            .await
+            .expect("pause");
+        let line = [&b"# "[..], &[b'y'; 77], b"\n"].concat();
+        for _ in 0..3 * 1024 / 32 {
+            write_frame(&mut write, &Frame::Data(line.repeat(32 * 1024 / 80)))
+                .await
+                .expect("paste");
+        }
+        write_frame(&mut write, &Frame::FlowControl(FlowState::Resume))
+            .await
+            .expect("resume");
+        write_frame(
+            &mut write,
+            &Frame::Data(b"echo $((123450+6789))\n".to_vec()),
+        )
+        .await
+        .expect("command");
+        write
+    });
+    let mut tail = String::new();
+    let answered = tokio::time::timeout(Duration::from_secs(20), async {
+        while !tail.contains("130239") {
+            let Ok(Some(frame)) = read_frame(&mut read).await else {
+                break;
+            };
+            if let Frame::Data(bytes) = frame {
+                let from = tail.len().saturating_sub(16);
+                let from = (from..=tail.len()).find(|i| tail.is_char_boundary(*i));
+                tail = tail.split_off(from.unwrap_or(0));
+                tail.push_str(&String::from_utf8_lossy(&bytes));
+            }
+        }
+    })
+    .await;
+    assert!(answered.is_ok() && tail.contains("130239"), "{answered:?}");
+    drop(sender.await.expect("sender"));
+    let _ = sd_tx.send(true);
+}
+
 #[tokio::test]
 async fn reg14_standalone_silent_connections_timeout_and_cannot_block_revocation() {
     let dir = std::env::temp_dir().join(format!("luci-rs-termd-reg14-{}", std::process::id()));

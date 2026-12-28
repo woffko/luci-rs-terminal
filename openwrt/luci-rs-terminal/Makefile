@@ -98,6 +98,9 @@ define Package/luci-rs-terminal/install
 	$(INSTALL_DIR) $(1)/etc/seccomp
 	$(INSTALL_DATA) ./files/luci-rs-terminal.seccomp.json $(1)/etc/seccomp/luci-rs-terminal-diag.json
 
+	$(INSTALL_DIR) $(1)/etc/capabilities
+	$(INSTALL_DATA) ./files/luci-rs-terminal.capabilities.json $(1)/etc/capabilities/luci-rs-terminal-diag.json
+
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) ./files/luci-rs-terminal.keep $(1)/lib/upgrade/keep.d/luci-rs-terminal
 

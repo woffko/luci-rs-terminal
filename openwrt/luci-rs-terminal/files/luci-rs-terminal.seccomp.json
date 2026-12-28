@@ -35,12 +35,96 @@
 				"setdomainname",
 				"sethostname",
 				"setns",
+				"socketcall",
 				"swapoff",
 				"swapon",
 				"syslog",
 				"umount2",
 				"unshare",
 				"userfaultfd"
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "Only UNIX, IPv4, IPv6 and netlink: no packet, XDP or other sockets",
+			"names": ["socket"],
+			"args": [
+				{ "index": 0, "value": 1, "op": "SCMP_CMP_NE" },
+				{ "index": 0, "value": 2, "op": "SCMP_CMP_NE" },
+				{ "index": 0, "value": 10, "op": "SCMP_CMP_NE" },
+				{ "index": 0, "value": 16, "op": "SCMP_CMP_NE" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "No SOCK_PACKET",
+			"names": ["socket"],
+			"args": [
+				{ "index": 1, "value": 15, "valueTwo": 10, "op": "SCMP_CMP_MASKED_EQ" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "Raw IPv4 only for ICMP",
+			"names": ["socket"],
+			"args": [
+				{ "index": 0, "value": 2, "op": "SCMP_CMP_EQ" },
+				{ "index": 1, "value": 15, "valueTwo": 3, "op": "SCMP_CMP_MASKED_EQ" },
+				{ "index": 2, "value": 1, "op": "SCMP_CMP_NE" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "Raw IPv6 only for ICMPv6",
+			"names": ["socket"],
+			"args": [
+				{ "index": 0, "value": 10, "op": "SCMP_CMP_EQ" },
+				{ "index": 1, "value": 15, "valueTwo": 3, "op": "SCMP_CMP_MASKED_EQ" },
+				{ "index": 2, "value": 58, "op": "SCMP_CMP_NE" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "No IP header of its own: IP_HDRINCL",
+			"names": ["setsockopt"],
+			"args": [
+				{ "index": 1, "value": 0, "op": "SCMP_CMP_EQ" },
+				{ "index": 2, "value": 3, "op": "SCMP_CMP_EQ" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "No address of others: IP_TRANSPARENT",
+			"names": ["setsockopt"],
+			"args": [
+				{ "index": 1, "value": 0, "op": "SCMP_CMP_EQ" },
+				{ "index": 2, "value": 19, "op": "SCMP_CMP_EQ" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "IPV6_HDRINCL",
+			"names": ["setsockopt"],
+			"args": [
+				{ "index": 1, "value": 41, "op": "SCMP_CMP_EQ" },
+				{ "index": 2, "value": 36, "op": "SCMP_CMP_EQ" }
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 1
+		},
+		{
+			"comment": "IPV6_TRANSPARENT",
+			"names": ["setsockopt"],
+			"args": [
+				{ "index": 1, "value": 41, "op": "SCMP_CMP_EQ" },
+				{ "index": 2, "value": 75, "op": "SCMP_CMP_EQ" }
 			],
 			"action": "SCMP_ACT_ERRNO",
 			"errnoRet": 1

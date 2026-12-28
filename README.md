@@ -7,7 +7,7 @@ Hardened standalone web terminal daemon (`luci-rs-termd`), zero-CDN `xterm.js` f
 - **Zero TCP ports by default:** Listens exclusively on `/var/run/luci-rs-plugins/terminal/plugin.sock` (`0660 root:luci-rs`) verified with kernel `SO_PEERCRED`.
 - **Preserves `luci-rs` `gateway ↔ broker` privilege separation:** Verifies single-use, short-lived `HMAC-SHA256` tickets signed by `luci-rs-broker` using `/var/run/luci-rs-broker-keys/terminal-ticket.key` (`0600 root:root`, inside a shared `0711 root:root` directory never mounted into the unprivileged gateway's `ujail`).
 - **Three isolation profiles (`v0.1.0`):**
-  1. `diagnostics` (default): Allowlist-mounted OpenWrt `ujail` + PID/Mount/UTS/IPC namespaces + OCI `seccomp` + `PR_SET_NO_NEW_PRIVS` + `rlimits` + per-session ephemeral temp directory (never mounts host `/` or `/etc`).
+  1. `diagnostics` (default): Allowlist-mounted OpenWrt `ujail` + PID/Mount/UTS/IPC namespaces + OCI `seccomp` + `PR_SET_NO_NEW_PRIVS` + `rlimits` + per-session ephemeral temp directory (never mounts host `/` or `/etc`). `ping` and `traceroute` work: the shell has `CAP_NET_RAW`, and the seccomp profile narrows it down to ICMP (no packet sockets, no other raw sockets, no forged addresses).
   2. `root` (maintenance): Disabled by default (`allow_root = '0'`), CLI/UCI-only (no WebUI ACL grants `write.uci`), mandatory step-up password + Trusted Shell confirmation, structured syslog audit, stdin-only idle timeout, hard 60-minute lifetime cap, unmistakable red `ROOT MAINTENANCE SESSION` bar + one-click Kill button.
   3. `vm` (`x86_64` via `luci-rs-terminal-vm`): Ephemeral `cloud-hypervisor` KVM MicroVM (`--seccomp true`, read-only image, `virtio-console` Unix socket, `nftables`-isolated TAP, destroyed on disconnect).
 - **Opt-in stock LuCI / standalone fallback:** Disabled by default (`standalone.enabled = '0'`). Supports reverse-proxy Unix socket (zero TCP ports) or mandatory-TLS HTTPS/WSS (`rustls`, PEM and DER cert/key support, zero plaintext HTTP) authenticating directly against OpenWrt `rpcd`/`ubus` ACL groups with anti-CSWSH `Origin` checks, CSRF tokens, rate limiting, and step-up verification.
@@ -18,7 +18,7 @@ Hardened standalone web terminal daemon (`luci-rs-termd`), zero-CDN `xterm.js` f
 `luci-rs-terminal` requires a `luci-rs` build that supports plugin WebSocket sessions (`docs/PLUGINS.md` in `luci-rs`).
 
 - Installation order between `luci-rs` and `luci-rs-terminal` does not matter: `luci-rs-terminal` declares both `luci-rs-termd` and `luci-rs` users/groups, and its `postinst`/`postrm` scripts automatically reload `luci-rs-broker` and `luci-rs` (`sighup`) when running.
-- The package also reloads `rpcd`, which grants already signed-in sessions the newly installed ACL groups (verified in `rpcd` source; not yet tested on a real device). Reload the browser tab to see the updated menu.
+- The package also reloads `rpcd`, which grants already signed-in sessions the newly installed ACL groups (tested on OpenWrt 25.12.7). Reload the browser tab to see the updated menu.
 
 ## Rights
 
@@ -33,6 +33,7 @@ Granular ACL groups are installed at `/usr/share/rpcd/acl.d/luci-rs-terminal.jso
 Configuration lives in `/etc/config/luci-rs-terminal` (preserved across upgrades).
 
 - Applying changes via `/etc/init.d/luci-rs-terminal reload` (which LuCI triggers automatically on UCI commit) restarts `luci-rs-termd` whenever `/etc/config/luci-rs-terminal` has changed, because `luci-rs-termd` reads UCI only at startup.
+- `diagnostics.capabilities_profile ''` takes `ping` and `traceroute` away from the `diagnostics` shell.
 - Restarting the daemon ends any active terminal sessions (sending a `daemon_shutdown` closing notice and waiting up to 3 seconds for sessions to clean up before exit).
 - All six timeout limits (`idle_timeout_diag`, `idle_timeout_root`, `idle_timeout_vm`, `max_lifetime_diag`, `max_lifetime_root`, `max_lifetime_vm`) must be at least `1` second; `0` is rejected during configuration validation (`--check-config` and daemon startup).
 
@@ -47,7 +48,7 @@ Standalone / stock LuCI fallback is disabled by default (`standalone.enabled = '
 ## Limits
 
 - **Session teardown boundary:** On disconnect, idle timeout, kill, or revocation, `luci-rs-termd` terminates every process belonging to the terminal shell's POSIX session (including background jobs that ignore `SIGHUP`), not just its first process group. A process that intentionally creates a new session of its own (`setsid`, such as a system service restarted from a root maintenance shell) continues running after the terminal closes.
-- **Targets without seccomp (`riscv64`):** The package depends on `+USE_SECCOMP:procd-seccomp`. On builds without `CONFIG_USE_SECCOMP`, `procd-seccomp` is not installed; `ujail` runs the `diagnostics` shell without the seccomp filter and prints a notice in the terminal.
+- **Targets without seccomp (`riscv64`):** The package depends on `+USE_SECCOMP:procd-seccomp`. On builds without `CONFIG_USE_SECCOMP`, `procd-seccomp` is not installed; `ujail` runs the `diagnostics` shell without the seccomp filter and prints a notice in the terminal. The shell gets no `CAP_NET_RAW` then, so `ping` and `traceroute` do not work.
 
 ## VM Add-On (`luci-rs-terminal-vm`, `x86_64`)
 

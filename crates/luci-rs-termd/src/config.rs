@@ -328,6 +328,11 @@ fn apply_diag_option(
         "ujail_bin" => cfg.diagnostics.ujail_bin = PathBuf::from(val),
         "require_ujail" => cfg.diagnostics.require_ujail = parse_bool(key, val)?,
         "seccomp_profile" => cfg.diagnostics.seccomp_profile = Some(PathBuf::from(val)),
+        // Empty: no capability, and so no ping and no traceroute.
+        "capabilities_profile" => {
+            cfg.diagnostics.capabilities_profile =
+                Some(val).filter(|val| !val.is_empty()).map(PathBuf::from);
+        }
         "shell" => cfg.diagnostics.shell = PathBuf::from(val),
         "user" => cfg.diagnostics.user = Some(val.to_owned()),
         "group" => cfg.diagnostics.group = Some(val.to_owned()),

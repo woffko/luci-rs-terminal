@@ -34,7 +34,11 @@ pub struct DiagnosticsJailConfig {
     /// Fail closed when `ujail_bin` is absent (always `true` in production).
     pub require_ujail: bool,
     pub seccomp_profile: Option<PathBuf>,
+    /// For `ping` and `traceroute`. Used only together with the filter, which
+    /// narrows it down to ICMP.
     pub capabilities_profile: Option<PathBuf>,
+    /// Comes with `procd-seccomp`; `ujail` can filter only if that is there.
+    pub seccomp_lib: PathBuf,
     pub shell: PathBuf,
     pub user: Option<String>,
     pub group: Option<String>,
@@ -49,7 +53,10 @@ impl Default for DiagnosticsJailConfig {
             ujail_bin: PathBuf::from("/sbin/ujail"),
             require_ujail: true,
             seccomp_profile: Some(PathBuf::from("/etc/seccomp/luci-rs-terminal-diag.json")),
-            capabilities_profile: None,
+            capabilities_profile: Some(PathBuf::from(
+                "/etc/capabilities/luci-rs-terminal-diag.json",
+            )),
+            seccomp_lib: PathBuf::from("/lib/libpreload-seccomp.so"),
             shell: PathBuf::from("/bin/ash"),
             user: Some("nobody".into()),
             group: Some("nogroup".into()),
@@ -61,6 +68,8 @@ impl Default for DiagnosticsJailConfig {
                 PathBuf::from("/usr/sbin"),
                 PathBuf::from("/lib"),
                 PathBuf::from("/usr/lib"),
+                // Programs with alternatives, such as /sbin/ip, are links to it.
+                PathBuf::from("/usr/libexec"),
                 PathBuf::from("/etc/resolv.conf"),
                 PathBuf::from("/etc/hosts"),
                 PathBuf::from("/etc/services"),
@@ -124,10 +133,14 @@ impl DiagnosticsJailConfig {
     /// Only existing `ro_mounts` entries are appended so multi-arch OpenWrt
     /// systems (e.g., without `/usr/lib64`) start cleanly without weakening
     /// the allowlist.
+    ///
+    /// `ujail` gives the shell only the variables that are named to it: those
+    /// of `env`, which the caller has to set for `ujail` itself.
     pub fn build_ujail_command(
         &self,
         session_tag: &str,
         ephemeral_tmp: &Path,
+        env: &[(String, String)],
     ) -> Result<(PathBuf, Vec<String>), PtyError> {
         self.validate()?;
         validate_identifier(session_tag, "session_tag")?;
@@ -160,14 +173,17 @@ impl DiagnosticsJailConfig {
             args.push("-G".into());
             args.push(group.clone());
         }
-        if let Some(ref seccomp) = self.seccomp_profile {
-            if seccomp.exists() {
-                args.push("-S".into());
-                args.push(seccomp.display().to_string());
-            }
+        for (name, _) in env {
+            args.push("-e".into());
+            args.push(name.clone());
+        }
+        let seccomp = self.seccomp_profile.as_ref().filter(|p| p.exists());
+        if let Some(seccomp) = seccomp {
+            args.push("-S".into());
+            args.push(seccomp.display().to_string());
         }
         if let Some(ref caps) = self.capabilities_profile {
-            if caps.exists() {
+            if seccomp.is_some() && self.seccomp_lib.exists() && caps.exists() {
                 args.push("-C".into());
                 args.push(caps.display().to_string());
             }
@@ -295,8 +311,44 @@ mod tests {
             ..Default::default()
         };
         let err = cfg
-            .build_ujail_command("s1", Path::new("/tmp/ephemeral-s1"))
+            .build_ujail_command("s1", Path::new("/tmp/ephemeral-s1"), &[])
             .expect_err("must fail closed");
         assert!(matches!(err, PtyError::UjailUnavailable(_)));
+    }
+
+    #[test]
+    fn names_the_environment_and_gives_capabilities_only_with_the_filter() {
+        // Any file and any directory that exist will do.
+        let here = PathBuf::from("/proc/self/status");
+        let missing = PathBuf::from("/nonexistent/file");
+        let command = |seccomp: &PathBuf, lib: &PathBuf| {
+            let cfg = DiagnosticsJailConfig {
+                ujail_bin: here.clone(),
+                seccomp_profile: Some(seccomp.clone()),
+                seccomp_lib: lib.clone(),
+                capabilities_profile: Some(here.clone()),
+                ..Default::default()
+            };
+            let env = [("TMPDIR".to_owned(), "/tmp/s1".to_owned())];
+            let (_, args) = cfg
+                .build_ujail_command("s1", Path::new("/tmp/s1"), &env)
+                .expect("command");
+            // What stands behind "--" is for the shell.
+            let end = args.iter().position(|a| a == "--").expect("end");
+            args[..end].to_vec()
+        };
+        let has = |args: &[String], option: &str, value: &str| {
+            args.windows(2).any(|w| w[0] == option && w[1] == value)
+        };
+        let file = "/proc/self/status";
+
+        let args = command(&here, &here);
+        assert!(has(&args, "-e", "TMPDIR"), "{args:?}");
+        assert!(!args.iter().any(|a| a.contains("TMPDIR=")), "{args:?}");
+        assert!(has(&args, "-S", file) && has(&args, "-C", file));
+        for (seccomp, lib) in [(&missing, &here), (&here, &missing)] {
+            let args = command(seccomp, lib);
+            assert!(!args.iter().any(|a| a == "-C"), "{args:?}");
+        }
     }
 }

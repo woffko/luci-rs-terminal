@@ -255,17 +255,17 @@ impl TerminalBackend for JailedDiagnosticsBackend {
     fn launch<'a>(&'a self, req: &'a BackendLaunchRequest) -> BackendFuture<'a> {
         Box::pin(async move {
             let tmp_guard = EphemeralDirGuard::create(&self.ephemeral_tmp_root, &req.terminal_id)?;
-            let (program, args) = self
-                .jail
-                .build_ujail_command(&req.terminal_id, &tmp_guard.dir)?;
-            if program == self.jail.ujail_bin {
-                self.jail.give_to_jail_user(&tmp_guard.dir)?;
-            }
-
             let tmp_str = tmp_guard.dir.display().to_string();
             let mut env = SpawnSpec::default_env(&tmp_str, &req.username);
             env.push(("TMPDIR".into(), tmp_str));
             env.push(("LUCI_RS_TERMINAL_PROFILE".into(), "diagnostics".into()));
+
+            let (program, args) =
+                self.jail
+                    .build_ujail_command(&req.terminal_id, &tmp_guard.dir, &env)?;
+            if program == self.jail.ujail_bin {
+                self.jail.give_to_jail_user(&tmp_guard.dir)?;
+            }
 
             let spec = SpawnSpec {
                 program,

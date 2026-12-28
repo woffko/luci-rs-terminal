@@ -1,6 +1,25 @@
-# `luci-rs-terminal`
+# luci-rs-terminal
 
-Hardened standalone web terminal daemon (`luci-rs-termd`), zero-CDN `xterm.js` frontend, and OpenWrt 25.12+ (`apk`) packages for `luci-rs`, with an opt-in mandatory-TLS fallback for stock LuCI / standalone deployments.
+**A secure web terminal for OpenWrt 25.12+ (`apk`) and [`luci-rs`](https://github.com/woffko/luci-rs): a Rust daemon, jailed shells, no open TCP port.**
+
+[![CI](https://github.com/woffko/luci-rs-terminal/actions/workflows/ci.yml/badge.svg)](https://github.com/woffko/luci-rs-terminal/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/Rust-2021%20%7C%20MSRV%201.82-orange?logo=rust)](Cargo.toml)
+[![OpenWrt](https://img.shields.io/badge/OpenWrt-25.12%2B%20(apk)-00B5E2?logo=openwrt)](openwrt/luci-rs-terminal/Makefile)
+[![License](https://img.shields.io/badge/License-GPL--2.0--only-blue)](LICENSE)
+
+`luci-rs-terminal` replaces `luci-app-ttyd` and `ttyd` under `luci-rs`. It consists of the daemon `luci-rs-termd`, an `xterm.js` page that loads nothing from other sites, and the OpenWrt packages. An opt-in fallback with mandatory TLS serves stock LuCI and standalone deployments.
+
+<p align="center">
+  <img src="docs/screenshots/terminal.png" alt="Jailed diagnostics shell of luci-rs-terminal inside luci-rs on OpenWrt" width="100%" />
+</p>
+
+| As installed | `luci-rs-terminal` under `luci-rs` | `luci-app-ttyd` |
+|---|---|---|
+| Network | Unix socket, no TCP port | `ttyd` listens on TCP port `7681` of the LAN |
+| Session start | Single-use ticket signed by the root broker, bound to the web session | The `login` prompt of the system |
+| Default shell | User `nobody` in a `ujail` with seccomp, sees neither `/etc/shadow` nor the configuration | Root shell after `login` |
+| Root shell | Off by default, allowed only over SSH; asks for the password and a confirmation | The normal case |
+| End of the web session | Ends the shell and its background jobs | No connection between the two |
 
 ## Security Highlights
 
@@ -13,9 +32,39 @@ Hardened standalone web terminal daemon (`luci-rs-termd`), zero-CDN `xterm.js` f
 - **Opt-in stock LuCI / standalone fallback:** Disabled by default (`standalone.enabled = '0'`). Supports reverse-proxy Unix socket (zero TCP ports) or mandatory-TLS HTTPS/WSS (`rustls`, PEM and DER cert/key support, zero plaintext HTTP) authenticating directly against OpenWrt `rpcd`/`ubus` ACL groups with anti-CSWSH `Origin` checks, CSRF tokens, rate limiting, and step-up verification.
 - **Rust safety discipline:** `#![forbid(unsafe_code)]` across `termd-proto`, `termd-vm`, and `luci-rs-termd`; all POSIX PTY/ioctl/`pre_exec` syscalls isolated in `crates/termd-pty/src/pty.rs`.
 
-## Installation
+## Quick Start
 
-`luci-rs-terminal` requires a `luci-rs` build that supports plugin WebSocket sessions (`docs/PLUGINS.md` in `luci-rs`).
+1. Build the package with the OpenWrt 25.12 SDK. The recipe needs Rust from the packages feed:
+
+   ```sh
+   # In the SDK
+   ./scripts/feeds update packages && ./scripts/feeds install rust
+   ln -s /path/to/luci-rs-terminal/openwrt/luci-rs-terminal package/luci-rs-terminal
+   make package/luci-rs-terminal/compile V=s
+   ```
+
+2. Install it on the router beside `luci-rs`, and remove the old terminal if it is there:
+
+   ```sh
+   apk add --allow-untrusted /tmp/luci-rs-terminal-0.1.0-r*.apk
+   apk del luci-app-ttyd ttyd
+   ```
+
+3. Reload the page of `luci-rs`, open **`Services › Terminal`**, choose **Diagnostics** and press **Connect**.
+
+4. Only if you need a root shell in the browser, allow it over SSH:
+
+   ```sh
+   uci set luci-rs-terminal.main.allow_root=1
+   uci commit luci-rs-terminal
+   /etc/init.d/luci-rs-terminal restart
+   ```
+
+   Each root session asks for the password and a confirmation. It ends after 10 minutes without input and after one hour in any case.
+
+## Installation Notes
+
+`luci-rs-terminal` requires a `luci-rs` build that supports plugin WebSocket sessions (`docs/PLUGINS.md` in `luci-rs`, package `0.1.0-r11` or later).
 
 - Installation order between `luci-rs` and `luci-rs-terminal` does not matter: `luci-rs-terminal` declares both `luci-rs-termd` and `luci-rs` users/groups, and its `postinst`/`postrm` scripts automatically reload `luci-rs-broker` and `luci-rs` (`sighup`) when running.
 - The package also reloads `rpcd`, which grants already signed-in sessions the newly installed ACL groups (tested on OpenWrt 25.12.7). Reload the browser tab to see the updated menu.
@@ -70,8 +119,14 @@ Standalone / stock LuCI fallback is disabled by default (`standalone.enabled = '
 
 ## Development & Verification
 
+Rust 1.82 or later.
+
 ```sh
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all -- --check
 ```
+
+## License
+
+`GPL-2.0-only`, see [LICENSE](LICENSE). The bundled `xterm.js` and its fit add-on are under the MIT license, see [`frontend/www/vendor`](frontend/www/vendor).

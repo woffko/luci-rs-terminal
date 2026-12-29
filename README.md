@@ -67,6 +67,7 @@
 `luci-rs-terminal` requires a `luci-rs` build that supports plugin WebSocket sessions (`docs/PLUGINS.md` in `luci-rs`, package `0.1.0-r11` or later).
 
 - Installation order between `luci-rs` and `luci-rs-terminal` does not matter: `luci-rs-terminal` declares both `luci-rs-termd` and `luci-rs` users/groups, and its `postinst`/`postrm` scripts automatically reload `luci-rs-broker` and `luci-rs` (`sighup`) when running.
+- Building from source: `luci-rs-terminal` from `0.1.0-r4` on needs `luci-rs` `0.1.0-r20` or later in the same OpenWrt tree, and the other way round. Both recipes name the number of the `luci-rs` user, and the build stops when they differ (`id of user luci-rs collides`). Ready-made packages can be combined freely.
 - The package also reloads `rpcd`, which grants already signed-in sessions the newly installed ACL groups (tested on OpenWrt 25.12.7). Reload the browser tab to see the updated menu.
 
 ## Rights

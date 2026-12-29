@@ -102,6 +102,7 @@ jobs:
       - name: Verify LICENSE files referenced by OpenWrt Makefiles
         run: |
           test -f LICENSE
+          test -f NOTICE
           test -f frontend/www/vendor/LICENSE-xterm.txt
           test -f frontend/www/vendor/LICENSE-addon-fit.txt
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # OpenWrt 25.12+ (apk) package Makefile for luci-rs-terminal.
 # Supports all 5 target architecture families: aarch64, x86_64, arm, mips/mipsel, riscv64.
@@ -20,7 +20,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-rs-terminal
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 ifeq ($(strip $(LUCI_RS_TERM_REPO)),)
   PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
@@ -29,8 +29,8 @@ ifeq ($(strip $(LUCI_RS_TERM_REPO)),)
 endif
 
 PKG_MAINTAINER:=woffko <woffko@users.noreply.github.com>
-PKG_LICENSE:=GPL-2.0-only AND MIT
-PKG_LICENSE_FILES:=LICENSE frontend/www/vendor/LICENSE-xterm.txt frontend/www/vendor/LICENSE-addon-fit.txt
+PKG_LICENSE:=Apache-2.0 AND MIT
+PKG_LICENSE_FILES:=LICENSE NOTICE frontend/www/vendor/LICENSE-xterm.txt frontend/www/vendor/LICENSE-addon-fit.txt
 
 PKG_BUILD_DEPENDS:=rust/host
 PKG_BUILD_PARALLEL:=1
@@ -75,7 +75,7 @@ define Build/Prepare
 	[ -f "$(LUCI_RS_TERM_REPO)/Cargo.lock" ] || { \
 		echo "luci-rs-terminal: no Cargo.lock in LUCI_RS_TERM_REPO=$(LUCI_RS_TERM_REPO)" >&2; exit 1; }
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) $(LUCI_RS_TERM_REPO)/LICENSE $(LUCI_RS_TERM_REPO)/Cargo.toml $(LUCI_RS_TERM_REPO)/Cargo.lock \
+	$(CP) $(LUCI_RS_TERM_REPO)/LICENSE $(LUCI_RS_TERM_REPO)/NOTICE $(LUCI_RS_TERM_REPO)/Cargo.toml $(LUCI_RS_TERM_REPO)/Cargo.lock \
 		$(LUCI_RS_TERM_REPO)/crates $(LUCI_RS_TERM_REPO)/frontend \
 		$(PKG_BUILD_DIR)/
 endef
@@ -115,6 +115,9 @@ define Package/luci-rs-terminal/install
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/frontend/www/vendor/xterm.js $(1)/usr/share/luci-rs/apps/luci-rs-terminal/www/vendor/xterm.js
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/frontend/www/vendor/xterm.css $(1)/usr/share/luci-rs/apps/luci-rs-terminal/www/vendor/xterm.css
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/frontend/www/vendor/xterm-addon-fit.js $(1)/usr/share/luci-rs/apps/luci-rs-terminal/www/vendor/xterm-addon-fit.js
+	# The two minified files carry no notice of their own; the MIT license asks for one in every copy.
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/frontend/www/vendor/LICENSE-xterm.txt $(1)/usr/share/luci-rs/apps/luci-rs-terminal/www/vendor/LICENSE-xterm.txt
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/frontend/www/vendor/LICENSE-addon-fit.txt $(1)/usr/share/luci-rs/apps/luci-rs-terminal/www/vendor/LICENSE-addon-fit.txt
 
 	# Optional stock LuCI menu/view fallback (shadowed natively by luci-rs replaces).
 	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d $(1)/www/luci-static/resources/view/luci-rs-terminal

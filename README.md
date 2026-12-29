@@ -5,7 +5,7 @@
 [![CI](https://github.com/woffko/luci-rs-terminal/actions/workflows/ci.yml/badge.svg)](https://github.com/woffko/luci-rs-terminal/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/Rust-2021%20%7C%20MSRV%201.82-orange?logo=rust)](Cargo.toml)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-25.12%2B%20(apk)-00B5E2?logo=openwrt)](openwrt/luci-rs-terminal/Makefile)
-[![License](https://img.shields.io/badge/License-GPL--2.0--only-blue)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
 `luci-rs-terminal` replaces `luci-app-ttyd` and `ttyd` under `luci-rs`. It consists of the daemon `luci-rs-termd`, an `xterm.js` page that loads nothing from other sites, and the OpenWrt packages. An opt-in fallback with mandatory TLS serves stock LuCI and standalone deployments.
 
@@ -129,4 +129,4 @@ cargo fmt --all -- --check
 
 ## License
 
-`GPL-2.0-only`, see [LICENSE](LICENSE). The bundled `xterm.js` and its fit add-on are under the MIT license, see [`frontend/www/vendor`](frontend/www/vendor).
+Apache License 2.0, see [LICENSE](LICENSE). The bundled `xterm.js` and its fit add-on are under the MIT license, see [NOTICE](NOTICE) and [`frontend/www/vendor`](frontend/www/vendor).

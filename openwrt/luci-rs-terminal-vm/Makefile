@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # OpenWrt 25.12+ (apk) optional x86_64 add-on package: luci-rs-terminal-vm.
 # Configures ephemeral cloud-hypervisor KVM MicroVM jumpbox isolation,
@@ -12,10 +12,10 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-rs-terminal-vm
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 PKG_MAINTAINER:=woffko <woffko@users.noreply.github.com>
-PKG_LICENSE:=GPL-2.0-only
+PKG_LICENSE:=Apache-2.0
 PKG_LICENSE_FILES:=LICENSE
 
 include $(INCLUDE_DIR)/package.mk

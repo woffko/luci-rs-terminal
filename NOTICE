@@ -1,0 +1,22 @@
+luci-rs-terminal
+Copyright 2026 Woffko
+
+This product is licensed under the Apache License, Version 2.0, see LICENSE.
+
+It contains the following software of other projects, unmodified, in
+frontend/www/vendor:
+
+xterm.js 6.0.0 (xterm.js, xterm.css), https://github.com/xtermjs/xterm.js
+    Copyright (c) 2017-2019, The xterm.js authors
+    Copyright (c) 2014-2016, SourceLair Private Company
+    Copyright (c) 2012-2013, Christopher Jeffrey
+    MIT License, see frontend/www/vendor/LICENSE-xterm.txt
+
+    xterm.js itself contains parts derived from Visual Studio Code,
+    https://github.com/microsoft/vscode
+    Copyright (c) Microsoft Corporation. All rights reserved.
+    MIT License, the same text
+
+@xterm/addon-fit 0.11.0 (xterm-addon-fit.js), https://github.com/xtermjs/xterm.js
+    Copyright (c) 2019, The xterm.js authors
+    MIT License, see frontend/www/vendor/LICENSE-addon-fit.txt

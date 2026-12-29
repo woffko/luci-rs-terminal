@@ -52,8 +52,12 @@ define Package/luci-rs-terminal
   SUBMENU:=3. Applications
   TITLE:=Hardened Unix-socket web terminal daemon & UI for luci-rs (OpenWrt 25.12+)
   URL:=https://github.com/woffko/luci-rs-terminal
-  # luci-rs is there too, so that the order of the installation does not matter.
-  USERID:=luci-rs-termd:luci-rs-termd luci-rs:luci-rs
+  # luci-rs is there too, so that the order of the installation does not matter;
+  # its number has to be the one in the recipe of luci-rs. The numbers are fixed,
+  # because a dynamic one depends on the image, and sysupgrade can bring it to a
+  # system where another account already has it. An account that exists keeps its
+  # number.
+  USERID:=luci-rs-termd=6444:luci-rs-termd=6444 luci-rs=6443:luci-rs=6443
   DEPENDS:=$(RUST_ARCH_DEPENDS) +procd-ujail +USE_SECCOMP:procd-seccomp +rpcd
 endef
 

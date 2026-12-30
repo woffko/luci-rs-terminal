@@ -20,7 +20,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-rs-terminal
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 
 ifeq ($(strip $(LUCI_RS_TERM_REPO)),)
   PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz

@@ -30,10 +30,9 @@ define Package/luci-rs-terminal-vm
 endef
 
 define Package/luci-rs-terminal-vm/description
-  Optional x86_64 add-on for luci-rs-terminal providing nftables-isolated TAP
-  networking and UCI configuration for ephemeral cloud-hypervisor KVM MicroVM
-  jumpbox sessions. Requires cloud-hypervisor and a read-only guest kernel +
-  initramfs image under /usr/share/luci-rs-terminal-vm/.
+  Run a disposable Linux virtual machine for each terminal session on
+  x86_64. This add-on configures TAP networking and nftables. Install
+  cloud-hypervisor, a guest kernel and an initramfs separately.
 endef
 
 define Package/luci-rs-terminal-vm/conffiles

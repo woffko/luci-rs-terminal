@@ -62,12 +62,10 @@ define Package/luci-rs-terminal
 endef
 
 define Package/luci-rs-terminal/description
-  Standalone, privilege-separated Rust web terminal daemon (luci-rs-termd) and
-  zero-CDN xterm.js frontend for luci-rs on OpenWrt 25.12+. Communicates over a
-  Unix domain socket with zero TCP listening ports by default, SO_PEERCRED
-  verification, broker-signed single-use HMAC tickets, allowlist-jailed
-  diagnostics shells, CLI/UCI-only root maintenance shells, and an opt-in
-  mandatory-TLS fallback for stock LuCI / standalone deployments.
+  Open a diagnostics shell in luci-rs on OpenWrt 25.12 or later.
+  The Rust daemon checks local peers and single-use tickets. It uses a Unix
+  socket by default and serves xterm.js locally. Root access requires
+  explicit setup over SSH. Stock LuCI can use the optional HTTPS listener.
 endef
 
 define Package/luci-rs-terminal/conffiles

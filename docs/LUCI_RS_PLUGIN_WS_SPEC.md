@@ -1,6 +1,6 @@
 # `luci-rs-terminal` Plugin Integration Reference
 
-The generic plugin contract is defined by `docs/PLUGINS.md` in `luci-rs`; that document is the reference for the gateway, broker, shell messages, ticket signing format, WebSocket framing, and revocation delivery. This file documents only what is specific to `luci-rs-terminal`.
+The generic plugin contract is defined by [the luci-rs plugin reference](https://github.com/woffko/luci-rs/blob/main/docs/PLUGINS.md); that document is the reference for the gateway, broker, shell messages, ticket signing format, WebSocket framing, and revocation delivery. This file documents only what is specific to `luci-rs-terminal`.
 
 ## 1. Shipped Manifest
 
